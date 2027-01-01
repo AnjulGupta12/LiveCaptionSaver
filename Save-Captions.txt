@@ -1,0 +1,81 @@
+& {
+    # Paste this whole block into Windows PowerShell with Live Captions open.
+    # Reads the caption text only. No audio recording, uploads or installs.
+    $ErrorActionPreference = 'Stop'
+    Add-Type -AssemblyName UIAutomationClient
+    Add-Type -AssemblyName UIAutomationTypes
+    $scope = [System.Windows.Automation.TreeScope]
+    $element = [System.Windows.Automation.AutomationElement]
+    $condition = [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty,'CaptionsTextBlock')
+    function Find-CaptionText {
+        foreach ($proc in @(Get-Process -Name LiveCaptions -ErrorAction SilentlyContinue)) {
+            $filter = [System.Windows.Automation.PropertyCondition]::new($element::ProcessIdProperty,[int]$proc.Id)
+            $wins = $element::RootElement.FindAll($scope::Children,$filter)
+            foreach ($win in $wins) {
+                $box = $win.FindFirst($scope::Descendants,$condition)
+                if ($null -ne $box) { return $box }
+            }
+        }
+    }
+    $box = Find-CaptionText
+    if (!$box) { throw 'Caption text unavailable. Open Live Captions, wait for speech to appear, then paste again.' }
+    $folder = [Environment]::GetFolderPath('DesktopDirectory')
+    $path = Join-Path $folder ('Transcript-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '.txt')
+    $encoding = [Text.UTF8Encoding]::new($true)
+    $fixed = [Text.StringBuilder]::new()
+    $old = ''
+    $dirty = $false
+    $next = Get-Date
+    $miss = 0
+    $savedOnce = $false
+    Write-Host "Ready. Play your video. Press Ctrl+C here to stop."
+    Write-Host "Output: $path"
+    try {
+        while ($true) {
+            Start-Sleep -Milliseconds 250
+            try {
+                if (!$box) { $box = Find-CaptionText }
+                if (!$box) { throw 'No window' }
+                $line = ([string]$box.Current.Name -replace '\s+',' ').Trim()
+                $miss = 0
+            } catch {
+                $box = $null
+                $miss++
+                if ($miss -ge 8) { Write-Warning 'Caption window lost. Stopping.'; break }
+                continue
+            }
+            if ($line -and $line -cne $old) {
+                # Keep the changing last phrase editable until it scrolls away.
+                if ($old -and !$line.StartsWith($old) -and !$old.StartsWith($line)) {
+                    $a = $old.Split(' ')
+                    $b = $line.Split(' ')
+                    $pos = -1
+                    for ($i=0; $i -lt $a.Length; $i++) {
+                        if ($a[$i] -ine $b[0]) { continue }
+                        $n = 1
+                        while (($i+$n) -lt $a.Length -and $n -lt $b.Length -and $a[$i+$n] -ieq $b[$n]) { $n++ }
+                        if ($n -ge 2 -or ($i+$n) -eq $a.Length -or $i -eq 0) { $pos=$i; break }
+                    }
+                    if ($pos -gt 0) {
+                        [void]$fixed.AppendLine(($a[0..($pos-1)] -join ' '))
+                    } elseif ($pos -lt 0) {
+                        [void]$fixed.AppendLine($old)
+                    }
+                }
+                $old = $line
+                $dirty = $true
+            }
+            if ($dirty -and (Get-Date) -ge $next) {
+                [IO.File]::WriteAllText($path,($fixed.ToString()+$old),$encoding)
+                if (!$savedOnce) { Write-Host 'Saving captions.'; $savedOnce=$true }
+                $dirty = $false
+                $next = (Get-Date).AddSeconds(1)
+            }
+        }
+    } finally {
+        if ($old) {
+            [IO.File]::WriteAllText($path,($fixed.ToString()+$old),$encoding)
+            Write-Host "Saved: $path"
+        } else { Write-Warning 'No readable captions received. No file created.' }
+    }
+}
