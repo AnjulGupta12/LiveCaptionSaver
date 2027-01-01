@@ -1,9 +1,6 @@
 # LiveCaptionSaver
 A lightweight PowerShell script that automatically saves Windows Live Captions into a single text file in real time. No additional software, Python, API keys, or audio recording required. Runs locally using built-in Windows components.
 
-
-
-
 # Windows Live Captions to TXT
 
 Save Windows 11 Live Captions to a single, searchable text file while you watch a lecture, follow a demo, or listen to a talk. The script runs in Windows PowerShell and uses built-in Windows components. No Python, extra apps, or API keys are required.
@@ -46,3 +43,8 @@ Windows can revise a phrase as more speech comes in. Those revisions and fast sc
 ## Privacy
 
 The script reads displayed text. It makes no audio recording or network requests. If your Desktop syncs to a cloud service, that service may upload the transcript. Only save content you have permission to transcribe, and keep private transcripts out of the repository.
+
+
+
+
+<img width="428" height="497" alt="image" src="https://github.com/user-attachments/assets/2acc1787-2004-4036-b10b-0603dfd3c0ab"  />
